@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>True Margin Calculator — profit after fees, ads &amp; RTO</title>
+<meta name="description" content="Work out an e-commerce SKU's real contribution margin after marketplace fees, shipping, packaging, ad spend and COD/RTO losses — plus break-even ROAS.">
+<style>
+  :root{
+    --bg:#0b0c0f; --panel:#14161c; --panel-2:#1a1d25; --line:#262b36;
+    --text:#f2f3f5; --muted:#9aa3b2; --accent:#c6a66b; --good:#2fbf71; --bad:#e5534b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1060px;margin:0 auto;padding:32px 20px 56px}
+  header h1{font-size:clamp(28px,4vw,40px);margin:0 0 8px;letter-spacing:-.02em}
+  header p{color:var(--muted);max-width:68ch;margin:0 0 28px}
+  .grid{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .card h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin:0 0 18px}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+  .field{margin-bottom:16px}
+  .field .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:16px}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .verdict{font-size:15px;font-weight:600;padding:12px 16px;border-radius:10px;margin-bottom:18px}
+  .verdict.good{background:rgba(47,191,113,.13);color:var(--good)}
+  .verdict.bad{background:rgba(229,83,75,.13);color:var(--bad)}
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
+  .metric{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .metric .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .metric .v{font-size:26px;font-weight:700;margin-top:4px}
+  .metric .s{font-size:12px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{text-align:left;padding:9px 4px;border-bottom:1px solid var(--line)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.total td{font-weight:700;border-bottom:none}
+  .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:18px 0 8px;background:var(--panel-2)}
+  .bar span{display:block;height:100%}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+  footer{color:var(--muted);font-size:13px;margin-top:28px;max-width:75ch}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>True Margin Calculator</h1>
+    <p>Marketplace dashboards show revenue. This shows what an order actually leaves behind — after product cost, platform fees, shipping, packaging, ad spend and COD/RTO losses — and the ROAS you must beat to break even.</p>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-label="Inputs">
+      <h2>Your SKU</h2>
+      <div class="field">
+        <label for="currency">Currency</label>
+        <select id="currency">
+          <option value="₹" selected>₹ INR</option>
+          <option value="A$">A$ AUD</option>
+          <option value="$">$ USD</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="price">Selling price (collected on delivery)</label>
+        <input id="price" type="number" min="0" step="any" value="999">
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="cogs">Product cost (COGS)</label>
+          <input id="cogs" type="number" min="0" step="any" value="320">
+        </div>
+        <div class="field">
+          <label for="packaging">Packaging / order</label>
+          <input id="packaging" type="number" min="0" step="any" value="25">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="fee">Platform fee %</label>
+          <input id="fee" type="number" min="0" max="100" step="any" value="15">
+          <div class="hint">Marketplace / payment fee on price</div>
+        </div>
+        <div class="field">
+          <label for="shipping">Shipping / shipment</label>
+          <input id="shipping" type="number" min="0" step="any" value="85">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="rto">COD / RTO rate %</label>
+          <input id="rto" type="number" min="0" max="100" step="any" value="20">
+          <div class="hint">Orders that come back undelivered</div>
+        </div>
+        <div class="field">
+          <label for="ads">Ad spend / order</label>
+          <input id="ads" type="number" min="0" step="any" value="150">
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Results">
+      <h2>True margin</h2>
+      <div id="verdict" class="verdict good" role="status"></div>
+      <div class="metrics">
+        <div class="metric"><div class="k">Contribution / order placed</div><div class="v" id="m-contribution">—</div><div class="s">after RTO losses</div></div>
+        <div class="metric"><div class="k">Margin %</div><div class="v" id="m-margin">—</div><div class="s">of expected revenue</div></div>
+        <div class="metric"><div class="k">Break-even ROAS</div><div class="v" id="m-be-roas">—</div><div class="s" id="m-max-ads"></div></div>
+        <div class="metric"><div class="k">Profit / 100 orders</div><div class="v" id="m-profit100">—</div><div class="s" id="m-delivered"></div></div>
+      </div>
+
+      <div class="bar" id="bar" aria-hidden="true"></div>
+      <div class="legend" id="legend"></div>
+
+      <table aria-label="Breakdown per order placed">
+        <thead><tr><th>Per order placed</th><th class="num">Amount</th></tr></thead>
+        <tbody id="breakdown"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <footer>
+    <p>Assumptions: RTO orders collect no revenue; the returned unit is restocked (COGS only on delivery) and the platform fee is refunded, while shipping, packaging and ad spend are paid on every order placed. Break-even ROAS uses booked revenue (price ÷ ad spend), the way ad platforms report it. Formulas and worked examples are in the README.</p>
+    <p>Built by <a href="https://manjeetahuja.online">Manjeet Ahuja</a> — web developer &amp; e-commerce operator. Sample figures only.</p>
+  </footer>
+</div>
+
+<script src="margin.js"></script>
+<script>
+(function () {
+  var ids = ["price", "cogs", "packaging", "fee", "shipping", "rto", "ads", "currency"];
+  var el = {};
+  ids.forEach(function (id) { el[id] = document.getElementById(id); });
+
+  var COLORS = { cogs: "#5b8def", platformFee: "#9b7ede", shipping: "#e0a458",
+                 packaging: "#6fc3df", adSpend: "#e5534b", profit: "#2fbf71" };
+  var LABELS = { cogs: "COGS", platformFee: "Platform fee", shipping: "Shipping",
+                 packaging: "Packaging", adSpend: "Ad spend", profit: "Contribution" };
+
+  function fmt(v) {
+    if (v === null || v === undefined || !isFinite(v)) return "—";
+    var sign = v < 0 ? "−" : "";
+    return sign + el.currency.value + Math.abs(v).toLocaleString("en-IN", {
+      minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function num(id) { var v = parseFloat(el[id].value); return isFinite(v) ? v : 0; }
+
+  function render() {
+    var r;
+    try {
+      r = window.TrueMargin.calculateMargin({
+        price: num("price"), cogs: num("cogs"), platformFeePct: num("fee"),
+        shipping: num("shipping"), rtoRatePct: num("rto"),
+        adSpendPerOrder: num("ads"), packaging: num("packaging"),
+      });
+    } catch (e) {
+      var v = document.getElementById("verdict");
+      v.className = "verdict bad"; v.textContent = e.message;
+      return;
+    }
+
+    var verdict = document.getElementById("verdict");
+    verdict.className = "verdict " + (r.isProfitable ? "good" : "bad");
+    verdict.textContent = r.isProfitable
+      ? "Profitable — this SKU keeps " + fmt(r.contributionPerOrderPlaced) +
+        " from every order placed, RTO included."
+      : "Losing money — this SKU loses " + fmt(Math.abs(r.contributionPerOrderPlaced)) +
+        " on every order placed once RTO is counted.";
+
+    document.getElementById("m-contribution").textContent = fmt(r.contributionPerOrderPlaced);
+    document.getElementById("m-margin").textContent =
+      r.marginPct === null ? "—" : r.marginPct.toFixed(1) + "%";
+    document.getElementById("m-be-roas").textContent =
+      r.breakEvenRoas === null ? "Never" : r.breakEvenRoas.toFixed(2) + "×";
+    document.getElementById("m-max-ads").textContent =
+      r.breakEvenRoas === null
+        ? "loses money before ads"
+        : "max ad spend " + fmt(r.maxAdSpendPerOrder) + " / order";
+    document.getElementById("m-profit100").textContent = fmt(r.profitPer100OrdersPlaced);
+    document.getElementById("m-delivered").textContent =
+      r.expectedDeliveredPer100.toFixed(0) + " delivered · " +
+      r.expectedRtoPer100.toFixed(0) + " RTO expected";
+
+    var rows = [
+      ["Expected revenue (" + (r.deliveredRate * 100).toFixed(0) + "% delivered)",
+        r.expectedRevenuePerOrderPlaced],
+      ["Product cost (COGS)", -r.costsPerOrderPlaced.cogs],
+      ["Platform fee", -r.costsPerOrderPlaced.platformFee],
+      ["Shipping", -r.costsPerOrderPlaced.shipping],
+      ["Packaging", -r.costsPerOrderPlaced.packaging],
+      ["Ad spend", -r.costsPerOrderPlaced.adSpend],
+    ];
+    document.getElementById("breakdown").innerHTML =
+      rows.map(function (row) {
+        return "<tr><td>" + row[0] + '</td><td class="num">' + fmt(row[1]) + "</td></tr>";
+      }).join("") +
+      '<tr class="total"><td>Contribution per order placed</td><td class="num">' +
+      fmt(r.contributionPerOrderPlaced) + "</td></tr>" +
+      '<tr><td>Contribution per delivered order (RTO-loaded)</td><td class="num">' +
+      fmt(r.contributionPerDeliveredOrder) + "</td></tr>";
+
+    // Stacked bar: where each expected-revenue rupee/dollar goes.
+    var parts = Object.keys(COLORS).map(function (key) {
+      return { key: key, value: key === "profit"
+        ? Math.max(r.contributionPerOrderPlaced, 0) : r.costsPerOrderPlaced[key] };
+    });
+    var total = parts.reduce(function (s, p) { return s + p.value; }, 0) || 1;
+    document.getElementById("bar").innerHTML = parts.map(function (p) {
+      return '<span style="width:' + (p.value / total * 100) +
+        '%;background:' + COLORS[p.key] + '"></span>';
+    }).join("");
+    document.getElementById("legend").innerHTML = parts.map(function (p) {
+      return "<span><i style=\"background:" + COLORS[p.key] + '"></i>' +
+        LABELS[p.key] + " " + (p.value / total * 100).toFixed(0) + "%</span>";
+    }).join("");
+  }
+
+  ids.forEach(function (id) {
+    el[id].addEventListener("input", render);
+    el[id].addEventListener("change", render);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
