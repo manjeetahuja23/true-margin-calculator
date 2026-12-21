@@ -104,7 +104,83 @@
     };
   }
 
-  var api = { calculateMargin: calculateMargin };
+  /**
+   * COD vs a prepaid discount, same SKU. The discount is paid on every
+   * prepaid order; RTO is only paid on the orders that come back — so a
+   * 10% prepaid discount can cost more than a 20% RTO rate. This works
+   * out which side wins, and the biggest discount that still beats COD.
+   *
+   * Extra inputs on top of calculateMargin's:
+   *   prepaidDiscountPct  discount offered for paying upfront, % of price
+   *   prepaidRtoRatePct   RTO/return rate on prepaid orders (usually lower,
+   *                       the customer has money in it)
+   *   gatewayFeePct       payment gateway fee on prepaid, % of discounted
+   *                       price (default 0)
+   * input.rtoRatePct is the COD rate. Platform fee applies to both.
+   */
+  function compareCodVsPrepaid(input) {
+    var discount = input.prepaidDiscountPct;
+    var prepaidRto = input.prepaidRtoRatePct;
+    var gateway = input.gatewayFeePct || 0;
+    [["prepaidDiscountPct", discount], ["prepaidRtoRatePct", prepaidRto],
+     ["gatewayFeePct", gateway]].forEach(function (pair) {
+      if (typeof pair[1] !== "number" || !isFinite(pair[1]) ||
+          pair[1] < 0 || pair[1] > 100) {
+        throw new TypeError(pair[0] + " must be between 0 and 100");
+      }
+    });
+
+    var cod = calculateMargin(input);
+
+    // Prepaid at a given discount: same costs, lower price, gateway fee
+    // folded into the platform fee %, lower RTO.
+    function prepaidAt(discountPct) {
+      return calculateMargin({
+        price: input.price * (1 - discountPct / 100),
+        cogs: input.cogs,
+        platformFeePct: input.platformFeePct + gateway,
+        shipping: input.shipping,
+        rtoRatePct: prepaidRto,
+        adSpendPerOrder: input.adSpendPerOrder,
+        packaging: input.packaging,
+      });
+    }
+    var prepaid = prepaidAt(discount);
+
+    // Break-even discount: contribution is linear in the discounted
+    // price, so solve prepaidAt(x) = cod directly instead of searching.
+    // contribution(x) = (P(1-x/100)(1-f-g) - cogs) * d - ship - pack - ads
+    var dPrepaid = 1 - prepaidRto / 100;
+    var keepRate = 1 - (input.platformFeePct + gateway) / 100;
+    var breakEvenDiscountPct = null;
+    if (dPrepaid > 0 && keepRate > 0) {
+      var priceNeeded =
+        ((cod.contributionPerOrderPlaced + input.shipping +
+          input.packaging + input.adSpendPerOrder) / dPrepaid + input.cogs) /
+        keepRate;
+      breakEvenDiscountPct = (1 - priceNeeded / input.price) * 100;
+    }
+
+    var diff = prepaid.contributionPerOrderPlaced -
+      cod.contributionPerOrderPlaced;
+    return {
+      cod: cod,
+      prepaid: prepaid,
+      prepaidPrice: input.price * (1 - discount / 100),
+      differencePerOrderPlaced: diff,
+      differencePer100OrdersPlaced: diff * 100,
+      winner: diff > 0 ? "prepaid" : diff < 0 ? "cod" : "tie",
+      // Offer more than this and prepaid stops beating COD (can be
+      // negative: even full-price prepaid loses, e.g. gateway fee high
+      // and prepaid RTO barely better).
+      breakEvenDiscountPct: breakEvenDiscountPct,
+    };
+  }
+
+  var api = {
+    calculateMargin: calculateMargin,
+    compareCodVsPrepaid: compareCodVsPrepaid,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.TrueMargin = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -88,13 +88,36 @@ SKU B is the classic trap: a healthy-looking ₹499 price point that loses
 money on every order once 30% RTO and ₹120 acquisition cost are counted. It
 would need a 10.1× ROAS just to break even.
 
+## COD vs prepaid discount
+
+`compareCodVsPrepaid` answers a question Indian stores argue about: is a
+prepaid discount cheaper than COD RTO? The discount is paid on *every*
+prepaid order; RTO is only paid on orders that come back.
+
+```js
+const { compareCodVsPrepaid } = require("./margin.js");
+compareCodVsPrepaid({
+  price: 999, cogs: 320, platformFeePct: 3, shipping: 85,
+  rtoRatePct: 20,              // COD RTO
+  adSpendPerOrder: 150, packaging: 25,
+  prepaidDiscountPct: 10,      // "10% off prepaid"
+  prepaidRtoRatePct: 5,        // prepaid returns (sample assumption)
+  gatewayFeePct: 2,
+});
+// COD keeps ₹259.22/order placed, prepaid ₹247.44 — COD wins by ₹11.79.
+// breakEvenDiscountPct: 8.7 — offer more than that and prepaid stops
+// beating COD. At 30% COD RTO the same 10% discount wins by ₹53.12/order.
+```
+
+Sample figures only — your RTO, gateway fee and return rates decide it.
+
 ## Tests
 
 ```bash
 node --test "tests/*.test.js"   # Node ≥ 18, no dependencies
 ```
 
-8 tests cover the sample SKU, break-even ROAS (spending exactly the max ad
+12 tests cover the sample SKU, break-even ROAS (spending exactly the max ad
 spend zeroes profit), 0% and 100% RTO edge cases, loss-making SKUs, the
 no-break-even case, and input validation.
 
@@ -110,7 +133,6 @@ no-break-even case, and input validation.
 ## Roadmap
 
 - Multi-SKU table with CSV import/export
-- Prepaid vs COD split with separate RTO rates
 - Sensitivity view: margin across RTO % × ad spend
 
 Topics: `ecommerce` `shopify` `marketplace` `margin-calculator` `roas` `javascript`
