@@ -88,3 +88,53 @@ test("validation rejects nonsense instead of returning NaN", () => {
   assert.throws(() => calculateMargin({ ...sample, rtoRatePct: 101 }), TypeError);
   assert.throws(() => calculateMargin({ ...sample, shipping: NaN }), TypeError);
 });
+
+const { compareCodVsPrepaid } = require("../margin.js");
+
+// Own-store SKU: ₹999, 3% platform/payment costs on COD, 20% COD RTO.
+const ownStore = {
+  price: 999, cogs: 320, platformFeePct: 3, shipping: 85,
+  rtoRatePct: 20, adSpendPerOrder: 150, packaging: 25,
+};
+
+test("10% prepaid discount can lose to 20% COD RTO", () => {
+  const r = compareCodVsPrepaid({
+    ...ownStore, prepaidDiscountPct: 10, prepaidRtoRatePct: 5, gatewayFeePct: 2,
+  });
+  // COD: 799.20 − 256 − 23.98 − 85 − 25 − 150
+  close(r.cod.contributionPerOrderPlaced, 259.224);
+  // Prepaid ₹899.10, 5% RTO: 854.15 − 304 − 42.71 (3%+2%) − 85 − 25 − 150
+  close(r.prepaid.contributionPerOrderPlaced, 247.43775, 1e-6);
+  assert.equal(r.winner, "cod");
+  assert.ok(r.differencePerOrderPlaced < 0);
+});
+
+test("break-even discount is where prepaid exactly matches COD", () => {
+  const r = compareCodVsPrepaid({
+    ...ownStore, prepaidDiscountPct: 10, prepaidRtoRatePct: 5, gatewayFeePct: 2,
+  });
+  assert.ok(r.breakEvenDiscountPct > 8 && r.breakEvenDiscountPct < 9);
+  const atBreakEven = compareCodVsPrepaid({
+    ...ownStore, prepaidDiscountPct: r.breakEvenDiscountPct,
+    prepaidRtoRatePct: 5, gatewayFeePct: 2,
+  });
+  close(atBreakEven.differencePerOrderPlaced, 0, 1e-6);
+});
+
+test("at 30% COD RTO the same 10% prepaid discount wins clearly", () => {
+  const r = compareCodVsPrepaid({
+    ...ownStore, rtoRatePct: 30,
+    prepaidDiscountPct: 10, prepaidRtoRatePct: 5, gatewayFeePct: 2,
+  });
+  assert.equal(r.winner, "prepaid");
+  assert.ok(r.differencePer100OrdersPlaced > 4000);
+});
+
+test("compare validates its extra inputs", () => {
+  assert.throws(() => compareCodVsPrepaid({
+    ...ownStore, prepaidDiscountPct: 101, prepaidRtoRatePct: 5,
+  }), TypeError);
+  assert.throws(() => compareCodVsPrepaid({
+    ...ownStore, prepaidDiscountPct: 10,
+  }), TypeError);
+});
